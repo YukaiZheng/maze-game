@@ -147,6 +147,8 @@ WALL_COLOR = (60, 60, 60)
 PATH_COLOR = (230, 230, 230)
 EXIT_COLOR = (0, 200, 0)
 PLAYER_COLOR = (220, 50, 50)
+VISION_RADIUS = 3
+FOG_COLOR = (0, 0, 0)
 
 exit_row = 19
 exit_col = 19
@@ -158,12 +160,11 @@ player_col = 1
 def draw_maze():
     for row in range(len(maze)):
         for col in range(len(maze[row])):
+            color = WALL_COLOR if maze[row][col] == 1 else PATH_COLOR
+            if abs(row - player_row) > VISION_RADIUS or abs(col - player_col) > VISION_RADIUS:
+                color = FOG_COLOR
             if row == exit_row and col == exit_col:
                 color = EXIT_COLOR
-            elif maze[row][col] == 1:
-                color = WALL_COLOR
-            else:
-                color = PATH_COLOR
             pygame.draw.rect(screen, color, (col * TILE, row * TILE, TILE, TILE))
 
 
