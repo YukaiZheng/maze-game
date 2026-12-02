@@ -85,6 +85,8 @@ idx = random.randrange(len(maps))
 maze = maps[idx]
 key_row, key_col = key_positions[idx]
 has_key = False
+paused = False
+pause_start_ticks = 0
 TIME_LIMIT = 120
 start_ticks = pygame.time.get_ticks()
 
@@ -164,27 +166,36 @@ while running:
         if event.type == pygame.QUIT:
             running = False
         elif event.type == pygame.KEYDOWN:
-            if event.key == pygame.K_w:
-                move_player(-1, 0)
-            elif event.key == pygame.K_s:
-                move_player(1, 0)
-            elif event.key == pygame.K_a:
-                move_player(0, -1)
-            elif event.key == pygame.K_d:
-                move_player(0, 1)
+            if event.key == pygame.K_p:
+                if not paused:
+                    paused = True
+                    pause_start_ticks = pygame.time.get_ticks()
+                else:
+                    paused = False
+                    start_ticks += pygame.time.get_ticks() - pause_start_ticks
+            elif not paused:
+                if event.key == pygame.K_w:
+                    move_player(-1, 0)
+                elif event.key == pygame.K_s:
+                    move_player(1, 0)
+                elif event.key == pygame.K_a:
+                    move_player(0, -1)
+                elif event.key == pygame.K_d:
+                    move_player(0, 1)
 
-    elapsed = (pygame.time.get_ticks() - start_ticks) // 1000
+    current_ticks = pause_start_ticks if paused else pygame.time.get_ticks()
+    elapsed = (current_ticks - start_ticks) // 1000
     remaining = TIME_LIMIT - elapsed
 
-    if remaining <= 0:
-        print("時間到，你失敗了！")
+    if not paused and remaining <= 0:
+        print("時間到，失敗！")
         running = False
 
     draw_maze()
     draw_player()
-
-    draw_text(f"剩時間: {max(0, remaining)} 秒", 10, 10, (255, 230, 0))
-
+    draw_text(f"剩餘時間: {max(0, remaining)} 秒", 10, 10, (255, 230, 0))
+    if paused:
+        draw_text("暫停中", 10, 42, (255, 100, 100))
     pygame.display.flip()
 
 pygame.quit()
