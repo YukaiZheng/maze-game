@@ -85,9 +85,24 @@ idx = random.randrange(len(maps))
 maze = maps[idx]
 key_row, key_col = key_positions[idx]
 has_key = False
+TIME_LIMIT = 120
+start_ticks = pygame.time.get_ticks()
 
 TILE = 30
 screen = pygame.display.set_mode((len(maze[0]) * TILE, len(maze) * TILE))
+
+# ===== 【AI 產生】顯示文字小工具 =====
+
+# 用 Windows 內建的中文字型「微軟正黑體」，找不到就用 pygame 預設字型（預設字型不能顯示中文）
+FONT = pygame.font.SysFont("microsoftjhenghei", 24)
+BIG_FONT = pygame.font.SysFont("microsoftjhenghei", 48)
+
+
+def draw_text(text, x, y, color=(255, 255, 255), big=False):
+    font = BIG_FONT if big else FONT
+    image = font.render(str(text), True, color)
+    screen.blit(image, (x, y))
+
 
 WALL_COLOR = (60, 60, 60)
 PATH_COLOR = (230, 230, 230)
@@ -158,8 +173,17 @@ while running:
             elif event.key == pygame.K_d:
                 move_player(0, 1)
 
+    elapsed = (pygame.time.get_ticks() - start_ticks) // 1000
+    remaining = TIME_LIMIT - elapsed
+
+    if remaining <= 0:
+        print("時間到，你失敗了！")
+        running = False
+
     draw_maze()
     draw_player()
+
+    draw_text(f"剩時間: {max(0, remaining)} 秒", 10, 10, (255, 230, 0))
 
     pygame.display.flip()
 
