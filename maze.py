@@ -111,6 +111,7 @@ PATH_COLOR = (230, 230, 230)
 EXIT_COLOR = (0, 200, 0)
 KEY_COLOR = (240, 190, 0)
 TRAP_COLOR = (180, 40, 180)
+VISITED_COLOR = (185, 205, 235)
 PLAYER_COLOR = (220, 50, 50)
 VISION_RADIUS = 3
 FOG_COLOR = (0, 0, 0)
@@ -120,21 +121,24 @@ exit_col = 19
 
 player_row = 1
 player_col = 1
+visited = {(player_row, player_col)}
 
 
 def draw_maze():
     for row in range(len(maze)):
         for col in range(len(maze[row])):
             color = WALL_COLOR if maze[row][col] == 1 else PATH_COLOR
+            if (row, col) in visited:
+                color = VISITED_COLOR
             if maze[row][col] == 2:
                 color = TRAP_COLOR
             if row == exit_row and col == exit_col:
                 color = EXIT_COLOR
             if not has_key and row == key_row and col == key_col:
                 color = KEY_COLOR
-            if abs(row - player_row) > VISION_RADIUS or abs(col - player_col) > VISION_RADIUS:
-                color = FOG_COLOR
             pygame.draw.rect(screen, color, (col * TILE, row * TILE, TILE, TILE))
+            if abs(row - player_row) > VISION_RADIUS or abs(col - player_col) > VISION_RADIUS:
+                pygame.draw.rect(screen, FOG_COLOR, (col * TILE, row * TILE, TILE, TILE))
 
 
 def draw_player():
@@ -157,6 +161,7 @@ def move_player(d_row, d_col):
                 player_col = 1
                 print("踩到陷阱，回到起點！")
                 return
+            visited.add((player_row, player_col))
             if not has_key and player_row == key_row and player_col == key_col:
                 has_key = True
                 print("拿到鑰匙了！")
