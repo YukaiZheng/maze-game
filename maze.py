@@ -87,7 +87,9 @@ key_row, key_col = key_positions[idx]
 has_key = False
 paused = False
 pause_start_ticks = 0
-game_state = "playing"
+game_state = "menu"
+MENU_OPTIONS = ["開始遊戲", "歷史紀錄", "設定", "離開遊戲"]
+menu_index = 0
 elapsed_time = 0
 elapsed = 0
 TIME_LIMIT = 120
@@ -175,7 +177,7 @@ def move_player(d_row, d_col):
                     game_state = "win"
                     print("過關")
                 else:
-                    print("未獲得鑰匙，先找到鑰匙！")
+                    print("未獲得鑰匙，請先找到鑰匙！")
 
 
 running = True
@@ -184,48 +186,80 @@ while running:
         if event.type == pygame.QUIT:
             running = False
         elif event.type == pygame.KEYDOWN:
-            if event.key == pygame.K_p and game_state == "playing":
-                if not paused:
-                    paused = True
-                    pause_start_ticks = pygame.time.get_ticks()
-                else:
-                    paused = False
-                    start_ticks += pygame.time.get_ticks() - pause_start_ticks
-            elif not paused and game_state == "playing":
+            if game_state == "menu":
                 if event.key == pygame.K_w:
-                    move_player(-1, 0)
+                    menu_index = max(0, menu_index - 1)
                 elif event.key == pygame.K_s:
-                    move_player(1, 0)
-                elif event.key == pygame.K_a:
-                    move_player(0, -1)
-                elif event.key == pygame.K_d:
-                    move_player(0, 1)
+                    menu_index = min(len(MENU_OPTIONS) - 1, menu_index + 1)
+                elif event.key == pygame.K_RETURN:
+                    selected = MENU_OPTIONS[menu_index]
+                    if selected == "開始遊戲":
+                        player_row = 1
+                        player_col = 1
+                        has_key = False
+                        visited = {(player_row, player_col)}
+                        paused = False
+                        pause_start_ticks = 0
+                        elapsed_time = 0
+                        start_ticks = pygame.time.get_ticks()
+                        game_state = "playing"
+                    elif selected == "歷史紀錄":
+                        print("歷史紀錄：之後做")
+                    elif selected == "設定":
+                        print("設定：之後做")
+                    elif selected == "離開遊戲":
+                        running = False
+            elif game_state == "playing":
+                if event.key == pygame.K_p:
+                    if not paused:
+                        paused = True
+                        pause_start_ticks = pygame.time.get_ticks()
+                    else:
+                        paused = False
+                        start_ticks += pygame.time.get_ticks() - pause_start_ticks
+                elif not paused:
+                    if event.key == pygame.K_w:
+                        move_player(-1, 0)
+                    elif event.key == pygame.K_s:
+                        move_player(1, 0)
+                    elif event.key == pygame.K_a:
+                        move_player(0, -1)
+                    elif event.key == pygame.K_d:
+                        move_player(0, 1)
 
-    if game_state == "playing":
-        current_ticks = pause_start_ticks if paused else pygame.time.get_ticks()
-        elapsed = (current_ticks - start_ticks) // 1000
-        remaining = TIME_LIMIT - elapsed
-        if not paused and remaining <= 0:
-            game_state = "lose"
-            elapsed_time = elapsed
+    if game_state == "menu":
+        screen.fill((25, 30, 45))
+        draw_text("迷宮大冒險", 120, 90, (255, 230, 120), big=True)
+        for i, option in enumerate(MENU_OPTIONS):
+            color = (255, 220, 80) if i == menu_index else (200, 200, 210)
+            prefix = "▶ " if i == menu_index else "  "
+            draw_text(f"{prefix}{option}", 140, 180 + i * 48, color)
     else:
-        remaining = max(0, TIME_LIMIT - elapsed_time)
+        if game_state == "playing":
+            current_ticks = pause_start_ticks if paused else pygame.time.get_ticks()
+            elapsed = (current_ticks - start_ticks) // 1000
+            remaining = TIME_LIMIT - elapsed
+            if not paused and remaining <= 0:
+                game_state = "lose"
+                elapsed_time = elapsed
+        else:
+            remaining = max(0, TIME_LIMIT - elapsed_time)
 
-    if game_state == "win" and elapsed_time == 0:
-        elapsed_time = elapsed
+        if game_state == "win" and elapsed_time == 0:
+            elapsed_time = elapsed
 
-    draw_maze()
-    draw_player()
-    draw_text(f"剩餘時間: {max(0, remaining)} 秒", 10, 10, (255, 230, 0))
-    if paused and game_state == "playing":
-        draw_text("暫停中", 10, 42, (255, 100, 100))
+        draw_maze()
+        draw_player()
+        draw_text(f"剩餘時間: {max(0, remaining)} 秒", 10, 10, (255, 230, 0))
+        if paused and game_state == "playing":
+            draw_text("暫停中", 10, 42, (255, 100, 100))
 
-    if game_state == "win":
-        draw_text("過關！", 120, 150, (100, 255, 120), big=True)
-        draw_text(f"花了 {elapsed_time} 秒", 120, 220, (255, 255, 255))
-    elif game_state == "lose":
-        draw_text("時間到，失敗！", 120, 150, (255, 100, 100), big=True)
-        draw_text(f"花了 {elapsed_time} 秒", 120, 220, (255, 255, 255))
+        if game_state == "win":
+            draw_text("過關！", 120, 150, (100, 255, 120), big=True)
+            draw_text(f"花了 {elapsed_time} 秒", 120, 220, (255, 255, 255))
+        elif game_state == "lose":
+            draw_text("時間到，失敗！", 120, 150, (255, 100, 100), big=True)
+            draw_text(f"花了 {elapsed_time} 秒", 120, 220, (255, 255, 255))
 
     pygame.display.flip()
 
