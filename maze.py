@@ -92,6 +92,7 @@ MENU_OPTIONS = ["開始遊戲", "歷史紀錄", "設定", "離開遊戲"]
 menu_index = 0
 SETTINGS_OPTIONS = ["視野範圍", "倒數秒數", "返回"]
 settings_index = 0
+history_records = []
 vision_radius = 3
 time_limit = 120
 elapsed_time = 0
@@ -177,9 +178,37 @@ def move_player(d_row, d_col):
             if player_row == exit_row and player_col == exit_col:
                 if has_key:
                     game_state = "win"
+                    save_history("win", elapsed)
                     print("過關")
                 else:
                     print("未獲得鑰匙，請先找到鑰匙！")
+
+
+def save_history(result, seconds):
+    with open("history.txt", "a", encoding="utf-8") as f:
+        f.write(f"{result},{seconds}\n")
+
+
+def load_history():
+    records = []
+    try:
+        with open("history.txt", "r", encoding="utf-8") as f:
+            for line in f:
+                line = line.strip()
+                if not line:
+                    continue
+                parts = line.split(",")
+                if len(parts) == 2:
+                    result, sec = parts[0], int(parts[1])
+                    records.append((result, sec))
+    except FileNotFoundError:
+        pass
+    return records
+
+
+def get_fastest_win_time(records):
+    win_times = [sec for result, sec in records if result == "win"]
+    return min(win_times) if win_times else None
 
 
 def start_new_game():
@@ -218,12 +247,16 @@ while running:
                     if selected == "開始遊戲":
                         start_new_game()
                     elif selected == "歷史紀錄":
-                        print("歷史紀錄：之後做")
+                        history_records = load_history()
+                        game_state = "history"
                     elif selected == "設定":
                         settings_index = 0
                         game_state = "settings"
                     elif selected == "離開遊戲":
                         running = False
+            elif game_state == "history":
+                if event.key == pygame.K_RETURN:
+                    game_state = "menu"
             elif game_state == "settings":
                 if event.key == pygame.K_w:
                     settings_index = max(0, settings_index - 1)
@@ -284,6 +317,24 @@ while running:
             else:
                 label = f"{prefix}{option}"
             draw_text(label, 140, 180 + i * 48, color)
+    elif game_state == "history":
+        screen.fill((25, 30, 45))
+
+        draw_text("歷史紀錄", 80, 50, (255, 230, 120), big=True)
+
+        fastest = get_fastest_win_time(history_records)
+        fastest_text = f"最快過關：{fastest} 秒" if fastest is not None else "最快過關：還沒有過關紀錄"
+        draw_text(fastest_text, 80, 100, (255, 255, 255))
+
+        recent = history_records[-5:]
+        if not recent:
+            draw_text("還沒有過關紀錄", 80, 150, (255, 255, 255))
+        else:
+            for i, (res, sec) in enumerate(reversed(recent)):
+                label = "過關" if res == "win" else "時間到"
+                draw_text(f"第 {i + 1} 筆：{label}（{sec} 秒）", 80, 150 + i * 36, (255, 255, 255))
+
+        draw_text("按 Enter 返回主選單", 80, 360, (255, 255, 255))
     else:
         if game_state == "playing":
             current_ticks = pause_start_ticks if paused else pygame.time.get_ticks()
@@ -292,6 +343,7 @@ while running:
             if not paused and remaining <= 0:
                 game_state = "lose"
                 elapsed_time = elapsed
+                save_history("lose", elapsed_time)
         else:
             remaining = max(0, time_limit - elapsed_time)
 
