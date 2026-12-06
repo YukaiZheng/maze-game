@@ -104,15 +104,23 @@ screen = pygame.display.set_mode((len(maze[0]) * TILE, len(maze) * TILE))
 
 # ===== 【AI 產生】顯示文字小工具 =====
 
-# 用 Windows 內建的中文字型「微軟正黑體」，找不到就用 pygame 預設字型（預設字型不能顯示中文）
-FONT = pygame.font.SysFont("microsoftjhenghei", 24)
-BIG_FONT = pygame.font.SysFont("microsoftjhenghei", 48)
+# 依序找電腦裡有的中文字型：Windows 微軟正黑體 → 微軟雅黑 → Mac 蘋方 → Noto → 文泉驛
+CHINESE_FONTS = "microsoftjhenghei,microsoftyahei,pingfangtc,notosanscjktc,notosanscjk,wenquanyizenhei"
+FONT = pygame.font.SysFont(CHINESE_FONTS, 24)
+BIG_FONT = pygame.font.SysFont(CHINESE_FONTS, 48)
 
 
 def draw_text(text, x, y, color=(255, 255, 255), big=False):
     font = BIG_FONT if big else FONT
     image = font.render(str(text), True, color)
     screen.blit(image, (x, y))
+
+
+# ===== 【AI 產生】半透明底板：讓文字在迷宮上面也看得清楚 =====
+def draw_panel(x, y, w, h):
+    panel = pygame.Surface((w, h), pygame.SRCALPHA)
+    panel.fill((0, 0, 0, 170))
+    screen.blit(panel, (x, y))
 
 
 WALL_COLOR = (60, 60, 60)
@@ -123,6 +131,43 @@ TRAP_COLOR = (180, 40, 180)
 VISITED_COLOR = (185, 205, 235)
 PLAYER_COLOR = (220, 50, 50)
 FOG_COLOR = (0, 0, 0)
+
+# ===== 【AI 產生】圖片：16×16 像素圖放大成一格的大小 =====
+def load_image(name):
+    image = pygame.image.load("images/" + name + ".png").convert_alpha()
+    return pygame.transform.scale(image, (TILE, TILE))
+
+
+WALL_IMAGE = load_image("wall")
+FLOOR_IMAGE = load_image("floor")
+PLAYER_IMAGE = load_image("player")
+TILE_IMAGES = {
+    VISITED_COLOR: load_image("footprint"),
+    TRAP_COLOR: load_image("trap"),
+    EXIT_COLOR: load_image("exit"),
+    KEY_COLOR: load_image("key"),
+}
+
+# ===== 【AI 產生】音效：電腦沒有音效裝置時就不播 =====
+sound_on = pygame.mixer.get_init() is not None
+
+
+def load_sound(name):
+    if sound_on:
+        return pygame.mixer.Sound("sounds/" + name + ".wav")
+    return None
+
+
+def play_sound(sound):
+    if sound:
+        sound.play()
+
+
+STEP_SOUND = load_sound("step")
+KEY_SOUND = load_sound("key")
+TRAP_SOUND = load_sound("trap")
+WIN_SOUND = load_sound("win")
+LOSE_SOUND = load_sound("lose")
 
 exit_row = 19
 exit_col = 19
@@ -144,16 +189,20 @@ def draw_maze():
                 color = EXIT_COLOR
             if not has_key and row == key_row and col == key_col:
                 color = KEY_COLOR
-            pygame.draw.rect(screen, color, (col * TILE, row * TILE, TILE, TILE))
+            # 【AI 產生】用圖片取代色塊：牆直接畫牆，其他先鋪地板再疊上腳印、陷阱、出口或鑰匙
+            if color == WALL_COLOR:
+                screen.blit(WALL_IMAGE, (col * TILE, row * TILE))
+            else:
+                screen.blit(FLOOR_IMAGE, (col * TILE, row * TILE))
+                if color in TILE_IMAGES:
+                    screen.blit(TILE_IMAGES[color], (col * TILE, row * TILE))
             if abs(row - player_row) > vision_radius or abs(col - player_col) > vision_radius:
                 pygame.draw.rect(screen, FOG_COLOR, (col * TILE, row * TILE, TILE, TILE))
 
 
+# 【AI 產生】玩家改用人物圖片（原本是紅色圓形）
 def draw_player():
-    center_x = player_col * TILE + TILE // 2
-    center_y = player_row * TILE + TILE // 2
-    radius = TILE // 3
-    pygame.draw.circle(screen, PLAYER_COLOR, (center_x, center_y), radius)
+    screen.blit(PLAYER_IMAGE, (player_col * TILE, player_row * TILE))
 
 
 def move_player(d_row, d_col):
@@ -166,19 +215,23 @@ def move_player(d_row, d_col):
         if maze[new_row][new_col] in (0, 2):
             player_row = new_row
             player_col = new_col
+            play_sound(STEP_SOUND)
             if maze[player_row][player_col] == 2:
                 player_row = 1
                 player_col = 1
                 print("踩到陷阱，回到起點！")
+                play_sound(TRAP_SOUND)
                 return
             visited.add((player_row, player_col))
             if not has_key and player_row == key_row and player_col == key_col:
                 has_key = True
                 print("拿到鑰匙了！")
+                play_sound(KEY_SOUND)
             if player_row == exit_row and player_col == exit_col:
                 if has_key:
                     game_state = "win"
                     save_history("win", elapsed)
+                    play_sound(WIN_SOUND)
                     print("過關")
                 else:
                     print("未獲得鑰匙，請先找到鑰匙！")
@@ -344,6 +397,7 @@ while running:
                 game_state = "lose"
                 elapsed_time = elapsed
                 save_history("lose", elapsed_time)
+                play_sound(LOSE_SOUND)
         else:
             remaining = max(0, time_limit - elapsed_time)
 
@@ -352,10 +406,14 @@ while running:
 
         draw_maze()
         draw_player()
+        draw_panel(5, 8, 210, 36)
         draw_text(f"剩餘時間: {max(0, remaining)} 秒", 10, 10, (255, 230, 0))
         if paused and game_state == "playing":
-            draw_text("暫停中", 10, 42, (255, 100, 100))
+            draw_panel(5, 44, 90, 34)
+            draw_text("暫停中", 10, 46, (255, 100, 100))
 
+        if game_state in ("win", "lose"):
+            draw_panel(100, 140, 430, 160)
         if game_state == "win":
             draw_text("過關！", 120, 150, (100, 255, 120), big=True)
             draw_text(f"花了 {elapsed_time} 秒", 120, 220, (255, 255, 255))
