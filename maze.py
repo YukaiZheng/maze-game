@@ -180,6 +180,26 @@ def move_player(d_row, d_col):
                     print("未獲得鑰匙，請先找到鑰匙！")
 
 
+def start_new_game():
+    global maze, key_row, key_col, player_row, player_col
+    global has_key, visited, paused, pause_start_ticks
+    global elapsed_time, elapsed, start_ticks, game_state
+
+    idx = random.randrange(len(maps))
+    maze = maps[idx]
+    key_row, key_col = key_positions[idx]
+    player_row = 1
+    player_col = 1
+    has_key = False
+    visited = {(player_row, player_col)}
+    paused = False
+    pause_start_ticks = 0
+    elapsed_time = 0
+    elapsed = 0
+    start_ticks = pygame.time.get_ticks()
+    game_state = "playing"
+
+
 running = True
 while running:
     for event in pygame.event.get():
@@ -194,15 +214,7 @@ while running:
                 elif event.key == pygame.K_RETURN:
                     selected = MENU_OPTIONS[menu_index]
                     if selected == "開始遊戲":
-                        player_row = 1
-                        player_col = 1
-                        has_key = False
-                        visited = {(player_row, player_col)}
-                        paused = False
-                        pause_start_ticks = 0
-                        elapsed_time = 0
-                        start_ticks = pygame.time.get_ticks()
-                        game_state = "playing"
+                        start_new_game()
                     elif selected == "歷史紀錄":
                         print("歷史紀錄：之後做")
                     elif selected == "設定":
@@ -226,6 +238,10 @@ while running:
                         move_player(0, -1)
                     elif event.key == pygame.K_d:
                         move_player(0, 1)
+            elif game_state in ("win", "lose"):
+                if event.key == pygame.K_RETURN:
+                    menu_index = 0
+                    game_state = "menu"
 
     if game_state == "menu":
         screen.fill((25, 30, 45))
@@ -257,9 +273,11 @@ while running:
         if game_state == "win":
             draw_text("過關！", 120, 150, (100, 255, 120), big=True)
             draw_text(f"花了 {elapsed_time} 秒", 120, 220, (255, 255, 255))
+            draw_text("按 Enter 回到選單", 120, 260, (200, 220, 255))
         elif game_state == "lose":
             draw_text("時間到，失敗！", 120, 150, (255, 100, 100), big=True)
             draw_text(f"花了 {elapsed_time} 秒", 120, 220, (255, 255, 255))
+            draw_text("按 Enter 回到選單", 120, 260, (200, 220, 255))
 
     pygame.display.flip()
 
