@@ -154,7 +154,9 @@ sound_on = pygame.mixer.get_init() is not None
 
 def load_sound(name):
     if sound_on:
-        return pygame.mixer.Sound("sounds/" + name + ".wav")
+        sound = pygame.mixer.Sound("sounds/" + name + ".wav")
+        sound.set_volume(0.15)
+        return sound
     return None
 
 
@@ -163,11 +165,16 @@ def play_sound(sound):
         sound.play()
 
 
-STEP_SOUND = load_sound("step")
 KEY_SOUND = load_sound("key")
 TRAP_SOUND = load_sound("trap")
 WIN_SOUND = load_sound("win")
 LOSE_SOUND = load_sound("lose")
+
+# ===== 【AI 產生】背景音樂：一直重複播放，音量比音效小 =====
+if sound_on:
+    pygame.mixer.music.load("sounds/bgm.wav")
+    pygame.mixer.music.set_volume(0.12)
+    pygame.mixer.music.play(-1)
 
 exit_row = 19
 exit_col = 19
@@ -215,7 +222,6 @@ def move_player(d_row, d_col):
         if maze[new_row][new_col] in (0, 2):
             player_row = new_row
             player_col = new_col
-            play_sound(STEP_SOUND)
             if maze[player_row][player_col] == 2:
                 player_row = 1
                 player_col = 1
@@ -264,6 +270,33 @@ def get_fastest_win_time(records):
     return min(win_times) if win_times else None
 
 
+# ===== 【AI 產生】滑鼠點擊：算出滑鼠在哪一個選項上 =====
+def option_at(pos, count):
+    x, y = pos
+    for i in range(count):
+        top = 180 + i * 48
+        if 130 <= x <= 390 and top <= y < top + 44:
+            return i
+    return None
+
+
+# ===== 【AI 產生】滑鼠點擊：設定頁的 [-] [+] 按鈕 =====
+def settings_button_at(pos):
+    x, y = pos
+    for i in range(2):
+        top = 180 + i * 48
+        if top <= y < top + 44:
+            if 400 <= x < 450:
+                return pygame.K_a
+            if 460 <= x < 510:
+                return pygame.K_d
+    return None
+
+
+def press_key(key):
+    pygame.event.post(pygame.event.Event(pygame.KEYDOWN, key=key))
+
+
 def start_new_game():
     global maze, key_row, key_col, player_row, player_col
     global has_key, visited, paused, pause_start_ticks
@@ -289,6 +322,33 @@ while running:
     for event in pygame.event.get():
         if event.type == pygame.QUIT:
             running = False
+        # ===== 【AI 產生】滑鼠：移到選項上就選中，點左鍵等於按鍵盤 =====
+        elif event.type == pygame.MOUSEMOTION:
+            if game_state == "menu":
+                i = option_at(event.pos, len(MENU_OPTIONS))
+                if i is not None:
+                    menu_index = i
+            elif game_state == "settings":
+                i = option_at(event.pos, len(SETTINGS_OPTIONS))
+                if i is not None:
+                    settings_index = i
+        elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
+            if game_state == "menu":
+                i = option_at(event.pos, len(MENU_OPTIONS))
+                if i is not None:
+                    menu_index = i
+                    press_key(pygame.K_RETURN)
+            elif game_state == "settings":
+                key = settings_button_at(event.pos)
+                i = option_at(event.pos, len(SETTINGS_OPTIONS))
+                if key is not None:
+                    settings_index = (event.pos[1] - 180) // 48
+                    press_key(key)
+                elif i == 2:
+                    settings_index = 2
+                    press_key(pygame.K_RETURN)
+            elif game_state in ("history", "win", "lose"):
+                press_key(pygame.K_RETURN)
         elif event.type == pygame.KEYDOWN:
             if game_state == "menu":
                 if event.key == pygame.K_w:
@@ -355,14 +415,14 @@ while running:
         draw_text("迷宮大冒險", 120, 90, (255, 230, 120), big=True)
         for i, option in enumerate(MENU_OPTIONS):
             color = (255, 220, 80) if i == menu_index else (200, 200, 210)
-            prefix = "▶ " if i == menu_index else "  "
+            prefix = "→ " if i == menu_index else "  "
             draw_text(f"{prefix}{option}", 140, 180 + i * 48, color)
     elif game_state == "settings":
         screen.fill((25, 30, 45))
         draw_text("設定", 120, 90, (255, 230, 120), big=True)
         for i, option in enumerate(SETTINGS_OPTIONS):
             color = (255, 220, 80) if i == settings_index else (200, 200, 210)
-            prefix = "▶ " if i == settings_index else "  "
+            prefix = "→ " if i == settings_index else "  "
             if i == 0:
                 label = f"{prefix}{option}：{vision_radius}"
             elif i == 1:
@@ -370,6 +430,9 @@ while running:
             else:
                 label = f"{prefix}{option}"
             draw_text(label, 140, 180 + i * 48, color)
+            if i < 2:
+                draw_text("[-]", 405, 180 + i * 48, (200, 200, 210))
+                draw_text("[+]", 465, 180 + i * 48, (200, 200, 210))
     elif game_state == "history":
         screen.fill((25, 30, 45))
 
@@ -387,7 +450,7 @@ while running:
                 label = "過關" if res == "win" else "時間到"
                 draw_text(f"第 {i + 1} 筆：{label}（{sec} 秒）", 80, 190 + i * 36, (255, 255, 255))
 
-        draw_text("按 Enter 返回主選單", 80, 400, (255, 255, 255))
+        draw_text("按 Enter 或點滑鼠返回主選單", 80, 400, (255, 255, 255))
     else:
         if game_state == "playing":
             current_ticks = pause_start_ticks if paused else pygame.time.get_ticks()
@@ -417,11 +480,11 @@ while running:
         if game_state == "win":
             draw_text("過關！", 120, 150, (100, 255, 120), big=True)
             draw_text(f"花了 {elapsed_time} 秒", 120, 220, (255, 255, 255))
-            draw_text("按 Enter 回到選單", 120, 260, (200, 220, 255))
+            draw_text("按 Enter 或點滑鼠回到選單", 120, 260, (200, 220, 255))
         elif game_state == "lose":
             draw_text("時間到，失敗！", 120, 150, (255, 100, 100), big=True)
             draw_text(f"花了 {elapsed_time} 秒", 120, 220, (255, 255, 255))
-            draw_text("按 Enter 回到選單", 120, 260, (200, 220, 255))
+            draw_text("按 Enter 或點滑鼠回到選單", 120, 260, (200, 220, 255))
 
     pygame.display.flip()
 
