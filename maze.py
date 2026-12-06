@@ -90,6 +90,10 @@ pause_start_ticks = 0
 game_state = "menu"
 MENU_OPTIONS = ["開始遊戲", "歷史紀錄", "設定", "離開遊戲"]
 menu_index = 0
+SETTINGS_OPTIONS = ["視野範圍", "倒數秒數", "返回"]
+settings_index = 0
+vision_radius = 3
+time_limit = 120
 elapsed_time = 0
 elapsed = 0
 TIME_LIMIT = 120
@@ -218,7 +222,8 @@ while running:
                     elif selected == "歷史紀錄":
                         print("歷史紀錄：之後做")
                     elif selected == "設定":
-                        print("設定：之後做")
+                        settings_index = 0
+                        game_state = "settings"
                     elif selected == "離開遊戲":
                         running = False
             elif game_state == "playing":
@@ -250,6 +255,19 @@ while running:
             color = (255, 220, 80) if i == menu_index else (200, 200, 210)
             prefix = "▶ " if i == menu_index else "  "
             draw_text(f"{prefix}{option}", 140, 180 + i * 48, color)
+    elif game_state == "settings":
+        screen.fill((25, 30, 45))
+        draw_text("設定", 120, 90, (255, 230, 120), big=True)
+        for i, option in enumerate(SETTINGS_OPTIONS):
+            color = (255, 220, 80) if i == settings_index else (200, 200, 210)
+            prefix = "▶ " if i == settings_index else "  "
+            if i == 0:
+                label = f"{prefix}{option}：{vision_radius}"
+            elif i == 1:
+                label = f"{prefix}{option}：{time_limit}"
+            else:
+                label = f"{prefix}{option}"
+            draw_text(label, 140, 180 + i * 48, color)
     else:
         if game_state == "playing":
             current_ticks = pause_start_ticks if paused else pygame.time.get_ticks()
