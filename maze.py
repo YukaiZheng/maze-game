@@ -96,7 +96,6 @@ vision_radius = 3
 time_limit = 120
 elapsed_time = 0
 elapsed = 0
-TIME_LIMIT = 120
 start_ticks = pygame.time.get_ticks()
 
 TILE = 30
@@ -122,7 +121,6 @@ KEY_COLOR = (240, 190, 0)
 TRAP_COLOR = (180, 40, 180)
 VISITED_COLOR = (185, 205, 235)
 PLAYER_COLOR = (220, 50, 50)
-VISION_RADIUS = 3
 FOG_COLOR = (0, 0, 0)
 
 exit_row = 19
@@ -146,7 +144,7 @@ def draw_maze():
             if not has_key and row == key_row and col == key_col:
                 color = KEY_COLOR
             pygame.draw.rect(screen, color, (col * TILE, row * TILE, TILE, TILE))
-            if abs(row - player_row) > VISION_RADIUS or abs(col - player_col) > VISION_RADIUS:
+            if abs(row - player_row) > vision_radius or abs(col - player_col) > vision_radius:
                 pygame.draw.rect(screen, FOG_COLOR, (col * TILE, row * TILE, TILE, TILE))
 
 
@@ -226,6 +224,24 @@ while running:
                         game_state = "settings"
                     elif selected == "離開遊戲":
                         running = False
+            elif game_state == "settings":
+                if event.key == pygame.K_w:
+                    settings_index = max(0, settings_index - 1)
+                elif event.key == pygame.K_s:
+                    settings_index = min(len(SETTINGS_OPTIONS) - 1, settings_index + 1)
+                elif event.key == pygame.K_a:
+                    if settings_index == 0:
+                        vision_radius = max(2, vision_radius - 1)
+                    elif settings_index == 1:
+                        time_limit = max(30, time_limit - 30)
+                elif event.key == pygame.K_d:
+                    if settings_index == 0:
+                        vision_radius = min(6, vision_radius + 1)
+                    elif settings_index == 1:
+                        time_limit = min(300, time_limit + 30)
+                elif event.key == pygame.K_RETURN:
+                    if settings_index == 2:
+                        game_state = "menu"
             elif game_state == "playing":
                 if event.key == pygame.K_p:
                     if not paused:
@@ -272,12 +288,12 @@ while running:
         if game_state == "playing":
             current_ticks = pause_start_ticks if paused else pygame.time.get_ticks()
             elapsed = (current_ticks - start_ticks) // 1000
-            remaining = TIME_LIMIT - elapsed
+            remaining = time_limit - elapsed
             if not paused and remaining <= 0:
                 game_state = "lose"
                 elapsed_time = elapsed
         else:
-            remaining = max(0, TIME_LIMIT - elapsed_time)
+            remaining = max(0, time_limit - elapsed_time)
 
         if game_state == "win" and elapsed_time == 0:
             elapsed_time = elapsed
