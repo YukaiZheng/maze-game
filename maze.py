@@ -324,17 +324,17 @@ while running:
 
         fastest = get_fastest_win_time(history_records)
         fastest_text = f"最快過關：{fastest} 秒" if fastest is not None else "最快過關：還沒有過關紀錄"
-        draw_text(fastest_text, 80, 100, (255, 255, 255))
+        draw_text(fastest_text, 80, 140, (255, 255, 255))
 
         recent = history_records[-5:]
         if not recent:
-            draw_text("還沒有過關紀錄", 80, 150, (255, 255, 255))
+            draw_text("還沒有過關紀錄", 80, 190, (255, 255, 255))
         else:
             for i, (res, sec) in enumerate(reversed(recent)):
                 label = "過關" if res == "win" else "時間到"
-                draw_text(f"第 {i + 1} 筆：{label}（{sec} 秒）", 80, 150 + i * 36, (255, 255, 255))
+                draw_text(f"第 {i + 1} 筆：{label}（{sec} 秒）", 80, 190 + i * 36, (255, 255, 255))
 
-        draw_text("按 Enter 返回主選單", 80, 360, (255, 255, 255))
+        draw_text("按 Enter 返回主選單", 80, 400, (255, 255, 255))
     else:
         if game_state == "playing":
             current_ticks = pause_start_ticks if paused else pygame.time.get_ticks()
