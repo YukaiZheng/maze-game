@@ -1,4 +1,6 @@
 #走迷宮
+
+# ===== 匯入套件與初始化 =====
 import pygame
 import random
 pygame.init()
@@ -81,9 +83,12 @@ map3 = [
 maps = [map1, map2, map3]
 key_positions = [(15, 7), (11, 5), (15, 13)]
 
+# ===== 隨機選一張地圖，並取出對應的鑰匙位置 =====
 idx = random.randrange(len(maps))
 maze = maps[idx]
 key_row, key_col = key_positions[idx]
+
+# ===== 遊戲狀態與設定（game_state 決定現在在哪個畫面） =====
 has_key = False
 paused = False
 pause_start_ticks = 0
@@ -99,6 +104,7 @@ elapsed_time = 0
 elapsed = 0
 start_ticks = pygame.time.get_ticks()
 
+# ===== 視窗大小：依地圖格數自動計算 =====
 TILE = 30
 screen = pygame.display.set_mode((len(maze[0]) * TILE, len(maze) * TILE))
 
@@ -123,6 +129,7 @@ def draw_panel(x, y, w, h):
     screen.blit(panel, (x, y))
 
 
+# ===== 各種格子的顏色 =====
 WALL_COLOR = (60, 60, 60)
 PATH_COLOR = (230, 230, 230)
 EXIT_COLOR = (0, 200, 0)
@@ -176,6 +183,7 @@ if sound_on:
     pygame.mixer.music.set_volume(0.12)
     pygame.mixer.music.play(-1)
 
+# ===== 出口、玩家起點、腳印（set 記錄走過的格子） =====
 exit_row = 19
 exit_col = 19
 
@@ -184,6 +192,7 @@ player_col = 1
 visited = {(player_row, player_col)}
 
 
+# ===== 畫迷宮：決定每一格的種類，最後依視野範圍蓋上黑霧 =====
 def draw_maze():
     for row in range(len(maze)):
         for col in range(len(maze[row])):
@@ -212,6 +221,7 @@ def draw_player():
     screen.blit(PLAYER_IMAGE, (player_col * TILE, player_row * TILE))
 
 
+# ===== 移動判斷：撞牆 → 陷阱 → 腳印 → 鑰匙 → 出口 =====
 def move_player(d_row, d_col):
     global player_row, player_col, has_key, game_state
     if game_state != "playing":
@@ -243,6 +253,7 @@ def move_player(d_row, d_col):
                     print("未獲得鑰匙，請先找到鑰匙！")
 
 
+# ===== 歷史紀錄：寫入、讀取 history.txt，找出最快過關時間 =====
 def save_history(result, seconds):
     with open("history.txt", "a", encoding="utf-8") as f:
         f.write(f"{result},{seconds}\n")
@@ -257,7 +268,8 @@ def load_history():
                 if not line:
                     continue
                 parts = line.split(",")
-                if len(parts) == 2:
+                # 【AI 修正】秒數不是數字（例如 win,abc）時跳過這一行，避免 int() 出錯當掉
+                if len(parts) == 2 and parts[1].isdigit():
                     result, sec = parts[0], int(parts[1])
                     records.append((result, sec))
     except FileNotFoundError:
@@ -293,10 +305,12 @@ def settings_button_at(pos):
     return None
 
 
+# 把滑鼠點擊轉成鍵盤事件，讓滑鼠和鍵盤共用同一套處理程式
 def press_key(key):
     pygame.event.post(pygame.event.Event(pygame.KEYDOWN, key=key))
 
 
+# ===== 開始新的一局：重新抽地圖並重設所有遊戲狀態 =====
 def start_new_game():
     global maze, key_row, key_col, player_row, player_col
     global has_key, visited, paused, pause_start_ticks
@@ -317,6 +331,7 @@ def start_new_game():
     game_state = "playing"
 
 
+# ===== 遊戲主迴圈：① 處理事件 ② 更新計時 ③ 畫出畫面 =====
 running = True
 while running:
     for event in pygame.event.get():
@@ -349,7 +364,9 @@ while running:
                     press_key(pygame.K_RETURN)
             elif game_state in ("history", "win", "lose"):
                 press_key(pygame.K_RETURN)
+        # ===== 鍵盤：依目前畫面（game_state）決定按鍵的作用 =====
         elif event.type == pygame.KEYDOWN:
+            # 主選單：W／S 選擇，Enter 確認
             if game_state == "menu":
                 if event.key == pygame.K_w:
                     menu_index = max(0, menu_index - 1)
@@ -370,6 +387,7 @@ while running:
             elif game_state == "history":
                 if event.key == pygame.K_RETURN:
                     game_state = "menu"
+            # 設定畫面：W／S 選擇，A／D 調整數值（有上下限）
             elif game_state == "settings":
                 if event.key == pygame.K_w:
                     settings_index = max(0, settings_index - 1)
@@ -388,6 +406,7 @@ while running:
                 elif event.key == pygame.K_RETURN:
                     if settings_index == 2:
                         game_state = "menu"
+            # 遊戲中：P 暫停／繼續（暫停的時間補回 start_ticks），WASD 移動
             elif game_state == "playing":
                 if event.key == pygame.K_p:
                     if not paused:
@@ -405,11 +424,13 @@ while running:
                         move_player(0, -1)
                     elif event.key == pygame.K_d:
                         move_player(0, 1)
+            # 過關／失敗畫面：Enter 回主選單
             elif game_state in ("win", "lose"):
                 if event.key == pygame.K_RETURN:
                     menu_index = 0
                     game_state = "menu"
 
+    # ===== 畫面繪製：依 game_state 畫出對應的畫面 =====
     if game_state == "menu":
         screen.fill((25, 30, 45))
         draw_text("迷宮大冒險", 120, 90, (255, 230, 120), big=True)
@@ -433,6 +454,7 @@ while running:
             if i < 2:
                 draw_text("[-]", 405, 180 + i * 48, (200, 200, 210))
                 draw_text("[+]", 465, 180 + i * 48, (200, 200, 210))
+    # 歷史紀錄畫面：最快過關時間與最近 5 局
     elif game_state == "history":
         screen.fill((25, 30, 45))
 
@@ -451,7 +473,9 @@ while running:
                 draw_text(f"第 {i + 1} 筆：{label}（{sec} 秒）", 80, 190 + i * 36, (255, 255, 255))
 
         draw_text("按 Enter 或點滑鼠返回主選單", 80, 400, (255, 255, 255))
+    # 遊戲畫面（playing／win／lose）
     else:
+        # 計算剩餘時間；時間到就切換成失敗並寫入紀錄
         if game_state == "playing":
             current_ticks = pause_start_ticks if paused else pygame.time.get_ticks()
             elapsed = (current_ticks - start_ticks) // 1000
@@ -467,6 +491,7 @@ while running:
         if game_state == "win" and elapsed_time == 0:
             elapsed_time = elapsed
 
+        # 依序畫迷宮、玩家，再畫文字（文字最後畫才在最上層）
         draw_maze()
         draw_player()
         draw_panel(5, 8, 210, 36)
@@ -475,6 +500,7 @@ while running:
             draw_panel(5, 44, 90, 34)
             draw_text("暫停中", 10, 46, (255, 100, 100))
 
+        # 過關／失敗結果
         if game_state in ("win", "lose"):
             draw_panel(100, 140, 430, 160)
         if game_state == "win":
